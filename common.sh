@@ -8,6 +8,10 @@ error() {
   echo -e "\n[!] $1" >&2
 }
 
+success() {
+  echo -e "\n[✓] $1"
+}
+
 load_env() {
   if [ ! -f ".env" ]; then
     error ".env file not found!"

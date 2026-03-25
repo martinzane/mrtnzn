@@ -1,7 +1,7 @@
 #!/bin/bash
 
 set -Eeuo pipefail
-trap 'echo "[!] Error on line $LINENO"' ERR
+trap 'error "Error on line $LINENO"' ERR
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
@@ -16,16 +16,25 @@ require_vars \
   DOMAIN 
 
 update_system() {
-  log "Updating system..."
+  log "Updating system"
+
   apt update
   DEBIAN_FRONTEND=noninteractive apt upgrade -y
+
+  success "System updated"
+}
+
+install_packages() {
+  log "Installing base packages"
+  apt install -y ufw unattended-upgrades fail2ban
+  success "Packages installed"
 }
 
 setup_swap() {
-    log "Setting up 1GB swap file..."
+    log "Configuring swap"
 
     if swapon --show | grep -q "/swapfile"; then
-        echo "[!] Swap already exists, skipping..."
+        error "Swap exists, skipping"
         return
     fi
 
@@ -36,29 +45,24 @@ setup_swap() {
 
     echo '/swapfile none swap sw 0 0' >> /etc/fstab
 
-    log "Swap setup complete."
-}
-
-install_packages() {
-  log "Installing base packages..."
-  apt install -y ufw unattended-upgrades fail2ban
+    success "Swap ready"
 }
 
 install_docker() {
-  log "Installing Docker..."
+  log "Installing Docker"
 
   if command -v docker &>/dev/null; then
-    echo "[!] Docker already installed, skipping..."
+    error "Docker exists, skipping"
     return
   fi
 
-apt update -y
-apt install ca-certificates curl
-install -m 0755 -d /etc/apt/keyrings
-curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
-chmod a+r /etc/apt/keyrings/docker.asc
+  apt update -y
+  apt install ca-certificates curl
+  install -m 0755 -d /etc/apt/keyrings
+  curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+  chmod a+r /etc/apt/keyrings/docker.asc
 
-tee /etc/apt/sources.list.d/docker.sources <<EOF
+  tee /etc/apt/sources.list.d/docker.sources <<EOF
 Types: deb
 URIs: https://download.docker.com/linux/debian
 Suites: $(. /etc/os-release && echo "$VERSION_CODENAME")
@@ -70,16 +74,16 @@ EOF
     
   apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 
-  log "Verifying Docker installation..."
+  log "Verifying Docker"
   if docker run --rm hello-world &>/dev/null; then
-    echo "[+] Docker installed and verified successfully."
+    success "Docker ready"
   else
-    echo "[!] Docker installation failed or 'hello-world' test failed."
+    error "Docker verification failed"
   fi
 }
 
 configure_docker_daemon() {
-  log "Configuring Docker daemon security..."
+  log "Configuring Docker"
 
   mkdir -p /etc/docker
 
@@ -92,22 +96,25 @@ configure_docker_daemon() {
 EOF
 
   systemctl restart docker
+  success "Docker configured"
 }
 
 create_user() {
-  log "Creating user..."
+  log "Creating user"
 
   if id -u "$USERNAME" &>/dev/null; then
-    echo "[!] User already exists, skipping..."
+    error "User exists, skipping"
   else
     adduser "$USERNAME"
+    success "User created"
   fi
 
   usermod -aG sudo "$USERNAME"
+  success "User granted sudo"
 }
 
 setup_ssh_keys() {
-  log "Setting up SSH keys..."
+  log "Setting SSH keys"
 
   local ssh_dir="/home/$USERNAME/.ssh"
 
@@ -118,14 +125,14 @@ setup_ssh_keys() {
   chmod 600 "$ssh_dir/authorized_keys"
 
   chown -R "$USERNAME:$USERNAME" "$ssh_dir"
+  success "SSH keys set"
 }
 
 harden_ssh() {
-  log "Hardening SSH..."
+  log "Hardening SSH"
 
   cat > /etc/ssh/sshd_config.d/99-hardening.conf <<EOF
 # SSH Hardening
-
 Port $SSH_PORT
 PermitRootLogin no
 PasswordAuthentication no
@@ -134,34 +141,30 @@ ChallengeResponseAuthentication no
 KbdInteractiveAuthentication no
 PubkeyAuthentication yes
 AuthenticationMethods publickey
-
 AllowUsers $USERNAME
 MaxAuthTries 5 
 LoginGraceTime 30
-
 ClientAliveInterval 300
 ClientAliveCountMax 2
-
 AllowTcpForwarding yes
 X11Forwarding no
 AllowAgentForwarding no
 PermitTunnel no
-
 MaxSessions 2
 MaxStartups 10:30:60
-
 LogLevel VERBOSE
 EOF
 
-  log "Testing SSH config..."
+  log "Testing SSH config"
   sshd -t
 
-  log "Restarting SSH..."
+  log "Restarting SSH"
   systemctl restart ssh
+  success "SSH secured"
 }
 
 harden_kernel_network() {
-    log "Applying kernel and network hardening..."
+    log "Applying kernel hardening"
 
     cat > /etc/sysctl.d/99-hardening.conf <<EOF
 # Kernel & Network Hardening
@@ -176,10 +179,11 @@ net.ipv4.tcp_syncookies = 1
 EOF
 
     sysctl --system
+    success "Kernel hardened"
 }
 
 configure_firewall() {
-  log "Configuring firewall..."
+  log "Configuring firewall"
 
   ufw default deny incoming
   ufw default allow outgoing
@@ -189,10 +193,11 @@ configure_firewall() {
   ufw allow 443/tcp
 
   ufw --force enable
+  success "Firewall active"
 }
 
 configure_fail2ban() {
-  log "Configuring fail2ban..."
+  log "Setting up fail2ban"
 
   cat > /etc/fail2ban/jail.local <<EOF
 [DEFAULT]
@@ -210,11 +215,11 @@ EOF
   systemctl enable fail2ban
   systemctl start fail2ban
 
-  log "fail2ban installed and active."
+  success "fail2ban active"
 }
 
 enable_auto_updates() {
-    log "Enabling automatic security updates..."
+    log "Enabling auto updates"
 
     cat > /etc/apt/apt.conf.d/20-auto-upgrades <<EOF
 APT::Periodic::Update-Package-Lists "1";
@@ -222,28 +227,28 @@ APT::Periodic::Unattended-Upgrade "1";
 EOF
 
     systemctl enable --now unattended-upgrades
+    success "Auto updates enabled"
 }
 
 set_timezone() {
-  log "Setting timezone..."
+  log "Setting timezone"
   timedatectl set-timezone "$TIMEZONE"
+  success "Timezone set"
 }
 
 final_message() {
-  log "Done! IMPORTANT:"
-  echo "1. Open a new SSH session:"
+  log "Setup complete"
+  echo "1. SSH test:"
   echo "   ssh -p $SSH_PORT $USERNAME@$DOMAIN"
-  echo "2. Verify login works BEFORE closing this session!"
+  echo "2. Verify access before closing this session"
+  success "VPS ready"
 }
 
-# =========================
-# Main
-# =========================
-
 main() {
+  log "Starting VPS setup"
   update_system
-  setup_swap
   install_packages
+  setup_swap
   install_docker
   configure_docker_daemon
   create_user
