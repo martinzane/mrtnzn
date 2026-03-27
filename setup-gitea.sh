@@ -64,6 +64,7 @@ services:
     environment:
       - USER_UID=${GITEA_UID}
       - USER_GID=${GITEA_GID}
+      - GITEA__APP_NAME="Git | ${DOMAIN}"
       - GITEA__database__DB_TYPE=postgres
       - GITEA__database__HOST=db:5432
       - GITEA__database__NAME=${GITEA_DB_NAME}
@@ -72,6 +73,12 @@ services:
       - GITEA__server__ROOT_URL=https://${GITEA_DOMAIN}/
       - GITEA__server__DOMAIN=${GITEA_DOMAIN}
       - GITEA__server__SSH_PORT=${GITEA_SSH_PORT}
+      - GITEA__security__INSTALL_LOCK=true
+      - GITEA__security__LOGIN_REMEMBER_DAYS=1
+      - GITEA__service__DISABLE_REGISTRATION=true
+      - GITEA__service__REQUIRE_SIGNIN_VIEW=true
+      - GITEA__service__DEFAULT_KEEP_EMAIL_PRIVATE=true
+      - GITEA__repository__DEFAULT_PRIVATE=true
     restart: always
     security_opt:
       - no-new-privileges:true
@@ -152,6 +159,36 @@ launch_containers() {
     success "Containers running"
 }
 
+create_gitea_admin_user() {
+    log "Creating Gitea admin user"
+
+    # Wait a few seconds to ensure Gitea is ready
+    sleep 10
+
+    # Prompt interactively for credentials
+    read -rp "Enter Gitea admin username: " GITEA_ADMIN_USER
+    read -rsp "Enter Gitea admin password: " GITEA_ADMIN_PASSWORD
+    echo
+    read -rp "Enter Gitea admin email: " GITEA_ADMIN_EMAIL
+
+    if [[ -z "$GITEA_ADMIN_USER" || -z "$GITEA_ADMIN_PASSWORD" || -z "$GITEA_ADMIN_EMAIL" ]]; then
+        error "All fields are required. Exiting."
+    fi
+
+    # Run as the git user inside the container (not root)
+    if docker exec -u git gitea gitea admin user list | grep -q "^${GITEA_ADMIN_USER}\b"; then
+        log "Admin user '${GITEA_ADMIN_USER}' already exists, skipping"
+    else
+        docker exec -u git gitea gitea admin user create \
+            --username "$GITEA_ADMIN_USER" \
+            --password "$GITEA_ADMIN_PASSWORD" \
+            --email "$GITEA_ADMIN_EMAIL" \
+            --admin \
+            --must-change-password=false
+        success "Admin user '${GITEA_ADMIN_USER}' created"
+    fi
+}
+
 final_message() {
     log "Setup complete"
     echo "Access: https://$GITEA_DOMAIN"
@@ -168,6 +205,7 @@ main() {
     write_docker_compose
     write_caddyfile
     launch_containers
+    create_gitea_admin_user
     final_message
 }
 
