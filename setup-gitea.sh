@@ -3,13 +3,12 @@
 set -Eeuo pipefail
 trap 'error "Error on line $LINENO"' ERR
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "$SCRIPT_DIR/common.sh"
+source "./common.sh"
 
 load_env
 
 require_vars \
-  BASE_DIR \
+  MAIN_BASE_DIR \
   DOMAIN \
   GITEA_USER \
   GITEA_DOMAIN \
@@ -33,11 +32,11 @@ create_system_user() {
 create_directories() {
     log "Creating directories"
 
-    mkdir -p "$BASE_DIR/gitea/data" "$BASE_DIR/gitea/config" "$BASE_DIR/gitea/log"
-    mkdir -p "$BASE_DIR/gitea/postgres"
-    mkdir -p "$BASE_DIR/caddy"
+    mkdir -p "$MAIN_BASE_DIR/gitea/data" "$MAIN_BASE_DIR/gitea/config" "$MAIN_BASE_DIR/gitea/log"
+    mkdir -p "$MAIN_BASE_DIR/gitea/postgres"
+    mkdir -p "$MAIN_BASE_DIR/caddy"
 
-    chown -R "$GITEA_USER:$GITEA_USER" "$BASE_DIR/gitea" "$BASE_DIR/caddy"
+    chown -R "$GITEA_USER:$GITEA_USER" "$MAIN_BASE_DIR/gitea" "$MAIN_BASE_DIR/caddy"
     
     success "Directories ready"
 }
@@ -52,7 +51,7 @@ get_uid_gid() {
 write_docker_compose() {
     log "Writing docker-compose"
 
-    cat > "$BASE_DIR/gitea/docker-compose.yml" <<EOF
+    cat > "$MAIN_BASE_DIR/gitea/docker-compose.yml" <<EOF
 networks:
   gitea:
     external: false
@@ -135,7 +134,7 @@ EOF
 write_caddyfile() {
     log "Writing Caddyfile"
 
-    cat > "$BASE_DIR/caddy/Caddyfile" <<EOF
+    cat > "$MAIN_BASE_DIR/caddy/Caddyfile" <<EOF
 ${GITEA_DOMAIN} {
     reverse_proxy server:${GITEA_HTTP_PORT}
     tls ${GITEA_USER}@${DOMAIN} {
@@ -153,7 +152,7 @@ EOF
 launch_containers() {
     log "Starting containers"
 
-    cd "$BASE_DIR/gitea"
+    cd "$MAIN_BASE_DIR/gitea"
     docker compose up -d
 
     success "Containers running"
@@ -193,7 +192,7 @@ final_message() {
     log "Setup complete"
     echo "Access: https://$GITEA_DOMAIN"
     echo "SSH port: $GITEA_SSH_PORT"
-    echo "Manage: cd $BASE_DIR/gitea && docker compose <cmd>"
+    echo "Manage: cd $MAIN_BASE_DIR/gitea && docker compose <cmd>"
     success "Gitea ready"
 }
 

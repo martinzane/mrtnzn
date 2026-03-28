@@ -1,1 +1,0 @@
-chmod +x common.sh setup-vps.sh setup-gitea.sh
