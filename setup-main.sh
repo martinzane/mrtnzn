@@ -102,6 +102,7 @@ main() {
   configure_fail2ban
   enable_auto_updates
   set_timezone
+  setup_backups_directory
   final_message
 }
 

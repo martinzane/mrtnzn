@@ -200,3 +200,13 @@ set_timezone() {
 
   success "Timezone set"
 }
+
+setup_backups_directory() {
+  log "Setting up backup directory"
+
+  mkdir -p /backups
+  chown "$USERNAME:$USERNAME" /backups
+  chmod 700 /backups
+
+  success "Backups directory ready"
+}

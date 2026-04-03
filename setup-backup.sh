@@ -28,16 +28,6 @@ configure_firewall() {
   success "Firewall locked down"
 }
 
-setup_backup_directory() {
-  log "Setting up backup directory"
-
-  mkdir -p /backups
-  chown "$USERNAME:$USERNAME" /backups
-  chmod 700 /backups
-
-  success "Backup directory ready"
-}
-
 final_message() {
   log "Setup complete"
 
@@ -70,7 +60,7 @@ main() {
   configure_fail2ban
   enable_auto_updates
   set_timezone
-  setup_backup_directory
+  setup_backups_directory
   final_message
 }
 
