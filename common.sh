@@ -107,6 +107,7 @@ harden_ssh() {
 
   cat > /etc/ssh/sshd_config.d/99-hardening.conf <<EOF
 # SSH Hardening
+AcceptEnv TERM
 Port $SSH_PORT
 PermitRootLogin no
 PasswordAuthentication no
