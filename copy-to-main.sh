@@ -13,7 +13,4 @@ require_vars \
 
 ssh-keygen -f "$KNOWN_HOSTS_PATH" -R "$DOMAIN"
 
-scp -P 22 .env root@$DOMAIN:/root/
-scp -P 22 common.sh root@$DOMAIN:/root/
-scp -P 22 setup-main.sh root@$DOMAIN:/root/
-scp -P 22 setup-gitea.sh root@$DOMAIN:/root/
+scp -P 22 .env common.sh setup-main.sh setup-gitea.sh backup-caddy.sh root@$DOMAIN:/root/
