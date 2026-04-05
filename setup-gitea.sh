@@ -34,9 +34,8 @@ create_directories() {
 
     mkdir -p "$MAIN_BASE_DIR/gitea/data" "$MAIN_BASE_DIR/gitea/config" "$MAIN_BASE_DIR/gitea/log"
     mkdir -p "$MAIN_BASE_DIR/gitea/postgres"
-    mkdir -p "$MAIN_BASE_DIR/caddy"
 
-    chown -R "$GITEA_USER:$GITEA_USER" "$MAIN_BASE_DIR/gitea" "$MAIN_BASE_DIR/caddy"
+    chown -R "$GITEA_USER:$GITEA_USER" "$MAIN_BASE_DIR/gitea"
     
     success "Directories ready"
 }
@@ -53,8 +52,8 @@ write_docker_compose() {
 
     cat > "$MAIN_BASE_DIR/gitea/docker-compose.yml" <<EOF
 networks:
-  gitea:
-    external: false
+  web:
+    external: true
 
 services:
   server:
@@ -82,7 +81,7 @@ services:
     security_opt:
       - no-new-privileges:true
     networks:
-      - gitea
+      - web
     volumes:
       - ./data:/data
       - /etc/timezone:/etc/timezone:ro
@@ -103,40 +102,19 @@ services:
       - POSTGRES_PASSWORD=${GITEA_DB_PASSWORD}
       - POSTGRES_DB=${GITEA_DB_NAME}
     networks:
-      - gitea
+      - web 
     volumes:
       - ./postgres:/var/lib/postgresql/data
-
-  caddy:
-    image: caddy:2
-    container_name: caddy
-    security_opt:
-      - no-new-privileges:true
-    ports:
-      - "80:80"
-      - "443:443"
-    networks:
-      - gitea
-    volumes:
-      - ../caddy/Caddyfile:/etc/caddy/Caddyfile
-      - caddy_data:/data
-      - caddy_config:/config
-    restart: always
-
-volumes:
-  caddy_data:
-  caddy_config:
 EOF
 
     success "docker-compose created"
 }
+configure_caddy() {
+  log "Registering Gitea in Caddy"
 
-write_caddyfile() {
-    log "Writing Caddyfile"
-
-    cat > "$MAIN_BASE_DIR/caddy/Caddyfile" <<EOF
+  cat > "$MAIN_BASE_DIR/caddy/sites/gitea.conf" <<EOF
 ${GITEA_DOMAIN} {
-    reverse_proxy server:${GITEA_HTTP_PORT}
+    reverse_proxy gitea:${GITEA_HTTP_PORT}
     tls ${GITEA_USER}@${DOMAIN} {
         ca https://acme-staging-v02.api.letsencrypt.org/directory
     }
@@ -146,16 +124,16 @@ ${GITEA_DOMAIN} {
 }
 EOF
 
-    success "Caddyfile created"
+  success "Caddy config added"
 }
 
-launch_containers() {
-    log "Starting containers"
+launch_gitea() {
+    log "Starting Gitea"
 
     cd "$MAIN_BASE_DIR/gitea"
     docker compose up -d
 
-    success "Containers running"
+    success "Gitea running"
 }
 
 create_gitea_admin_user() {
@@ -202,7 +180,7 @@ main() {
     create_directories
     get_uid_gid
     write_docker_compose
-    write_caddyfile
+    configure_caddy 
     launch_containers
     create_gitea_admin_user
     final_message
