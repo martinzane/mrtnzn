@@ -13,7 +13,8 @@ require_vars \
   SSH_PORT \
   TIMEZONE \
   BACKUP_IP \
-  MAIN_IP
+  MAIN_IP \
+  RESTIC_REPOSITORY
 
 configure_firewall() {
   log "Configuring firewall"
@@ -26,6 +27,16 @@ configure_firewall() {
   ufw --force enable
 
   success "Firewall locked down"
+}
+
+setup_restic_directory() {
+  log "Setting up restic directory"
+
+  mkdir -p $RESTIC_REPOSITORY 
+  chown "$USERNAME:$USERNAME" $RESTIC_REPOSITORY
+  chmod 700 $RESTIC_REPOSITORY
+
+  success "Restic directory ready"
 }
 
 final_message() {
@@ -60,7 +71,7 @@ main() {
   configure_fail2ban
   enable_auto_updates
   set_timezone
-  setup_backups_directory
+  setup_restic_directory
   final_message
 }
 

@@ -181,7 +181,7 @@ main() {
     get_uid_gid
     write_docker_compose
     configure_caddy 
-    launch_containers
+    launch_gitea
     create_gitea_admin_user
     final_message
 }
