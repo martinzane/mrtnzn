@@ -1,5 +1,7 @@
 #!/bin/bash
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 log() {
   echo -e "\n[+] $1"
 }
@@ -13,13 +15,15 @@ success() {
 }
 
 load_env() {
-  if [ ! -f ".env" ]; then
-    error ".env file not found!"
+  local env_file="$SCRIPT_DIR/.env"
+
+  if [ ! -f "$env_file" ]; then
+    error ".env file not found at $env_file"
     exit 1
   fi
 
   set -a
-  source .env
+  source "$env_file"
   set +a
 }
 

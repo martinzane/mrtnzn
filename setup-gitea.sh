@@ -8,49 +8,39 @@ source "./common.sh"
 load_env
 
 require_vars \
-  MAIN_BASE_DIR \
   DOMAIN \
-  GITEA_USER \
+  USERNAME \
+  GITEA_DIR \
   GITEA_DOMAIN \
   GITEA_HTTP_PORT \
   GITEA_SSH_PORT \
   GITEA_DB_USER \
   GITEA_DB_PASSWORD \
-  GITEA_DB_NAME
-
-create_system_user() {
-    log "Creating system user"
-
-    if id -u "$GITEA_USER" &>/dev/null; then
-        error "User exists, skipping"
-    else
-        useradd --system --shell /usr/sbin/nologin --create-home "$GITEA_USER"
-        success "User created"
-    fi
-}
+  GITEA_DB_NAME \
+  CADDY_DIR
 
 create_directories() {
     log "Creating directories"
 
-    mkdir -p "$MAIN_BASE_DIR/gitea/data" "$MAIN_BASE_DIR/gitea/config" "$MAIN_BASE_DIR/gitea/log"
-    mkdir -p "$MAIN_BASE_DIR/gitea/postgres"
+    mkdir -p "$GITEA_DIR/data" "$GITEA_DIR/config" "$GITEA_DIR/log"
+    mkdir -p "$GITEA_DIR/postgres"
 
-    chown -R "$GITEA_USER:$GITEA_USER" "$MAIN_BASE_DIR/gitea"
+    chown -R "$USERNAME:$USERNAME" "$GITEA_DIR"
     
     success "Directories ready"
 }
 
 get_uid_gid() {
   log "Fetching UID/GID"
-  GITEA_UID=$(id -u "$GITEA_USER")
-  GITEA_GID=$(id -g "$GITEA_USER")
+  GITEA_UID=$(id -u "$USERNAME")
+  GITEA_GID=$(id -g "$USERNAME")
   success "UID/GID resolved"
 }
 
 write_docker_compose() {
     log "Writing docker-compose"
 
-    cat > "$MAIN_BASE_DIR/gitea/docker-compose.yml" <<EOF
+    cat > "$GITEA_DIR/docker-compose.yml" <<EOF
 networks:
   web:
     external: true
@@ -112,10 +102,10 @@ EOF
 configure_caddy() {
   log "Registering Gitea in Caddy"
 
-  cat > "$MAIN_BASE_DIR/caddy/sites/gitea.conf" <<EOF
+  cat > "$CADDY_DIR/sites/gitea.conf" <<EOF
 ${GITEA_DOMAIN} {
     reverse_proxy gitea:${GITEA_HTTP_PORT}
-    tls ${GITEA_USER}@${DOMAIN} {
+    tls ${USERNAME}@${DOMAIN} {
         ca https://acme-staging-v02.api.letsencrypt.org/directory
     }
     log {
@@ -130,8 +120,9 @@ EOF
 launch_gitea() {
     log "Starting Gitea"
 
-    cd "$MAIN_BASE_DIR/gitea"
+    cd "$GITEA_DIR"
     docker compose up -d
+    docker restart caddy
 
     success "Gitea running"
 }
@@ -170,13 +161,12 @@ final_message() {
     log "Setup complete"
     echo "Access: https://$GITEA_DOMAIN"
     echo "SSH port: $GITEA_SSH_PORT"
-    echo "Manage: cd $MAIN_BASE_DIR/gitea && docker compose <cmd>"
+    echo "Manage: cd $GITEA_DIR && docker compose <cmd>"
     success "Gitea ready"
 }
 
 main() {
     log "Starting Gitea setup"
-    create_system_user
     create_directories
     get_uid_gid
     write_docker_compose

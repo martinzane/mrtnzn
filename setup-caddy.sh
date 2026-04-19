@@ -8,28 +8,16 @@ source "./common.sh"
 load_env
 
 require_vars \
-  MAIN_BASE_DIR \
+  USERNAME \
   DOMAIN \
-  CADDY_USER \
+  CADDY_DIR \
   CADDY_EMAIL
-
-create_system_user() {
-  log "Creating Caddy user"
-
-  if id -u "$CADDY_USER" &>/dev/null; then
-    error "User exists, skipping"
-  else
-    useradd --system --shell /usr/sbin/nologin --create-home "$CADDY_USER"
-    success "User created"
-  fi
-}
 
 create_directories() {
   log "Creating directories"
 
-  mkdir -p "$MAIN_BASE_DIR/caddy"
-
-  chown -R "$CADDY_USER:$CADDY_USER" "$MAIN_BASE_DIR/caddy"
+  mkdir -p "$CADDY_DIR"
+  chown -R "$USERNAME:$USERNAME" "$CADDY_DIR"
 
   success "Directories ready"
 }
@@ -48,7 +36,7 @@ create_network() {
 write_docker_compose() {
   log "Writing docker-compose"
 
-  cat > "$MAIN_BASE_DIR/caddy/docker-compose.yml" <<EOF
+  cat > "$CADDY_DIR/docker-compose.yml" <<EOF
 services:
   caddy:
     image: caddy:2
@@ -82,7 +70,7 @@ EOF
 write_caddyfile() {
   log "Writing base Caddyfile"
 
-  cat > "$MAIN_BASE_DIR/caddy/Caddyfile" <<EOF
+  cat > "$CADDY_DIR/Caddyfile" <<EOF
 {
   email ${CADDY_EMAIL}
 }
@@ -91,7 +79,7 @@ write_caddyfile() {
 import /etc/caddy/sites/*
 EOF
 
-  mkdir -p "$MAIN_BASE_DIR/caddy/sites"
+  mkdir -p "$CADDY_DIR/sites"
 
   success "Caddyfile created"
 }
@@ -99,7 +87,7 @@ EOF
 launch_caddy() {
   log "Starting Caddy"
 
-  cd "$MAIN_BASE_DIR/caddy"
+  cd "$CADDY_DIR"
   docker compose up -d
 
   success "Caddy running"
@@ -107,7 +95,6 @@ launch_caddy() {
 
 main() {
   log "Setting up Caddy"
-  create_system_user
   create_directories
   create_network
   write_docker_compose

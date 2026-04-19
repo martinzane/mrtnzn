@@ -7,11 +7,12 @@ source "./common.sh"
 load_env
 
 require_vars \
-  MAIN_BASE_DIR \
   USERNAME \
   BACKUP_IP \
   SSH_PORT \
-  BACKUP_SSH_ALIAS
+  RESTIC_REPOSITORY \
+  RESTIC_PASSWORD \
+  RESTIC_REMOTE_REPOSITORY
 
 install_restic() {
   log "Install restic package"
@@ -22,10 +23,10 @@ install_restic() {
 setup_local_repository() {
   log "Setting up restic respository"
 
-  mkdir "$MAIN_BASE_DIR/restic"
-  chown "$USERNAME:$USERNAME" "$MAIN_BASE_DIR/restic"
+  mkdir "$RESTIC_REPOSITORY"
+  chown "$USERNAME:$USERNAME" "$RESTIC_REPOSITORY"
 
-  restic init --repo "$MAIN_BASE_DIR/restic"
+  sudo -u "$USERNAME" RESTIC_PASSWORD="$RESTIC_PASSWORD" restic init --repo "$RESTIC_REPOSITORY"
 }
 
 generate_ssh_key() {
@@ -51,31 +52,14 @@ generate_ssh_key() {
   read -rp "Press Enter to continue..."
 }
 
-add_ssh_config() {
-  local config_path="/home/$USERNAME/.ssh/config"
-
-  touch "$config_path"
-
-  cat >> "$config_path" <<EOF
-Host $BACKUP_SSH_ALIAS
-  HostName $BACKUP_IP
-  User $USERNAME
-  Port $SSH_PORT
-EOF
-
-  chmod 600 "$config_path"
-  chown "$USERNAME:$USERNAME" "$config_path"
-}
-
 setup_remote_repository() {
-    sudo -u "$USERNAME" RESTIC_PASSWORD="$RESTIC_PASSWORD" restic -r sftp:$BACKUP_SSH_ALIAS:/srv/restic init
+    sudo -u "$USERNAME" RESTIC_PASSWORD="$RESTIC_PASSWORD" restic -r $RESTIC_REMOTE_REPOSITORY init
 }
 
 main() { 
   install_restic
   setup_local_repository
   generate_ssh_key
-  add_ssh_config
   setup_remote_repository
 }
 

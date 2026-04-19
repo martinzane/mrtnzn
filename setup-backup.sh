@@ -32,9 +32,9 @@ configure_firewall() {
 setup_restic_directory() {
   log "Setting up restic directory"
 
-  mkdir -p $RESTIC_REPOSITORY 
-  chown "$USERNAME:$USERNAME" $RESTIC_REPOSITORY
-  chmod 700 $RESTIC_REPOSITORY
+  mkdir -p "$RESTIC_REPOSITORY"
+  chown "$USERNAME:$USERNAME" "$RESTIC_REPOSITORY"
+  chmod 700 "$RESTIC_REPOSITORY"
 
   success "Restic directory ready"
 }
