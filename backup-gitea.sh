@@ -5,7 +5,7 @@ trap 'error "Error on line $LINENO"' ERR
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
-source "$SCRIPT_DIR/.env"
+
 load_env
 
 require_vars \
@@ -13,10 +13,6 @@ require_vars \
   RESTIC_REPOSITORY \
   RESTIC_REMOTE_REPOSITORY \
   RESTIC_PASSWORD
-
-LOG_FILE="/home/martin/restic-gitea.log"
-exec > >(tee -a "$LOG_FILE") 2>&1
-echo "===== $(date) ====="
 
 backup_gitea() {
   log "Starting gitea backup"
