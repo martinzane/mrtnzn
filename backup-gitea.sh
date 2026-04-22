@@ -30,13 +30,17 @@ backup_gitea() {
     exit 1
   fi
 
-  log "Backing up to local and remote repositories"
-  if restic -r "$RESTIC_REPOSITORY" backup "$FILE" && \
-      restic -r "$RESTIC_REMOTE_REPOSITORY" backup "$FILE"; then
+  chown "$USERNAME:$USERNAME" "$FILE"
 
-    log "Applying short retention"
-    restic -r "$RESTIC_REPOSITORY" forget --keep-daily 14 --prune
-    restic -r "$RESTIC_REMOTE_REPOSITORY" forget --keep-daily 14 --prune
+  log "Backing up to local and remote repositories"
+    if sudo -u "$USERNAME" \
+    RESTIC_REPOSITORY="$RESTIC_REPOSITORY" \
+    RESTIC_PASSWORD_FILE="$RESTIC_PASSWORD_FILE" \
+    restic backup "$FILE" && \
+      sudo -u "$USERNAME" \
+    RESTIC_REPOSITORY="$RESTIC_REMOTE_REPOSITORY" \
+    RESTIC_PASSWORD_FILE="$RESTIC_PASSWORD_FILE" \
+    restic backup "$FILE"; then
 
     log "Removing dump file"
     rm -f "$FILE"

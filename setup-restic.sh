@@ -14,12 +14,28 @@ require_vars \
   SSH_PORT \
   RESTIC_REPOSITORY \
   RESTIC_PASSWORD \
+  RESTIC_PASSWORD_FILE \
   RESTIC_REMOTE_REPOSITORY
 
 install_restic() {
-  log "Install restic package"
+  log "Installing restic package"
   apt install -y restic
   success "Restic installed"
+}
+
+create_password_file() {
+  log "Creating restic password file"
+
+  local pass_dir
+  pass_dir=$(dirname -- "$RESTIC_PASSWORD_FILE")
+  mkdir -p "$pass_dir"
+  echo "$RESTIC_PASSWORD" > "$RESTIC_PASSWORD_FILE"
+
+  chown -R "$USERNAME:$USERNAME" "$pass_dir"
+  chmod 700 "$pass_dir"
+  chmod 600 "$RESTIC_PASSWORD_FILE"
+
+  success "Password file created at $RESTIC_PASSWORD_FILE"
 }
 
 setup_local_repository() {
@@ -28,7 +44,7 @@ setup_local_repository() {
   mkdir "$RESTIC_REPOSITORY"
   chown "$USERNAME:$USERNAME" "$RESTIC_REPOSITORY"
 
-  sudo -u "$USERNAME" RESTIC_PASSWORD="$RESTIC_PASSWORD" restic init --repo "$RESTIC_REPOSITORY"
+  sudo -u "$USERNAME" RESTIC_PASSWORD_FILE="$RESTIC_PASSWORD_FILE" restic init --repo "$RESTIC_REPOSITORY"
 }
 
 generate_ssh_key() {
@@ -55,14 +71,61 @@ generate_ssh_key() {
 }
 
 setup_remote_repository() {
-    sudo -u "$USERNAME" RESTIC_PASSWORD="$RESTIC_PASSWORD" restic -r $RESTIC_REMOTE_REPOSITORY init
+    sudo -u "$USERNAME" RESTIC_PASSWORD_FILE="$RESTIC_PASSWORD_FILE" restic -r $RESTIC_REMOTE_REPOSITORY init
+}
+
+install_restic_wrappers() {
+  log "Installing restic wrapper functions"
+
+  local shell_dir="/home/$USERNAME/.config/bash"
+  local wrapper_file="$shell_dir/restic.sh"
+
+  mkdir -p "$shell_dir"
+
+  cat > "$wrapper_file" <<EOF
+restic-local() {
+  RESTIC_REPOSITORY="$RESTIC_REPOSITORY" \\
+  RESTIC_PASSWORD_FILE="\$RESTIC_PASSWORD_FILE" \\
+  restic "\$@"
+}
+
+restic-remote() {
+  RESTIC_REPOSITORY="$RESTIC_REMOTE_REPOSITORY" \\
+  RESTIC_PASSWORD_FILE="\$RESTIC_PASSWORD_FILE" \\
+  restic "\$@"
+}
+EOF
+
+  chown -R "$USERNAME:$USERNAME" "$shell_dir"
+
+  success "Wrappers installed at $wrapper_file"
+}
+
+ensure_shell_sources() {
+  log "Ensuring shell config loads restic wrappers"
+
+  local bashrc="/home/$USERNAME/.bashrc"
+  local source_line='[ -f ~/.config/bash/restic.sh ] && source ~/.config/bash/restic.sh'
+
+  if ! grep -Fxq "$source_line" "$bashrc"; then
+    echo "" >> "$bashrc"
+    echo "# Load restic wrappers" >> "$bashrc"
+    echo "$source_line" >> "$bashrc"
+  fi
+
+  chown "$USERNAME:$USERNAME" "$bashrc"
+
+  success "Shell updated"
 }
 
 main() { 
   install_restic
+  create_password_file
   setup_local_repository
   generate_ssh_key
   setup_remote_repository
+  install_restic_wrappers
+  ensure_shell_sources
 }
 
 main
