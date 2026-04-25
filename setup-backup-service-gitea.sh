@@ -38,12 +38,12 @@ create_timer() {
 
   cat > "$TIMER_FILE" <<EOF
 [Unit]
-Description=Run Gitea backup every minute
+Description=Run Gitea backup daily at 02:00
 
 [Timer]
-OnBootSec=1min
-OnUnitActiveSec=1min
-AccuracySec=1s
+OnCalendar=*-*-* 02:00:00
+Persistent=true
+AccuracySec=1min
 
 [Install]
 WantedBy=timers.target

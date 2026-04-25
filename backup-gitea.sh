@@ -56,19 +56,19 @@ backup_gitea() {
     RESTIC_PASSWORD_FILE="$RESTIC_PASSWORD_FILE" \
     restic backup "$FILE"; then
 
-    log "Applying retention policy (keep last 3 snapshots)"
+    log "Applying retention policy"
 
     # Local retention
     sudo -u "$USERNAME" \
       RESTIC_REPOSITORY="$RESTIC_REPOSITORY" \
       RESTIC_PASSWORD_FILE="$RESTIC_PASSWORD_FILE" \
-      restic forget --keep-last 3 --prune
+      restic forget --keep-daily 14 --prune
 
     # Remote retention
     sudo -u "$USERNAME" \
       RESTIC_REPOSITORY="$RESTIC_REMOTE_REPOSITORY" \
       RESTIC_PASSWORD_FILE="$RESTIC_PASSWORD_FILE" \
-      restic forget --keep-last 3 --prune
+      restic forget --keep-daily 14 --prune
 
     log "Removing dump file"
     rm -f "$FILE"
