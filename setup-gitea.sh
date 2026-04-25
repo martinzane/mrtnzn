@@ -100,15 +100,13 @@ EOF
 
     success "docker-compose created"
 }
+
 configure_caddy() {
   log "Registering Gitea in Caddy"
 
   cat > "$CADDY_DIR/sites/gitea.conf" <<EOF
 ${GITEA_DOMAIN} {
     reverse_proxy gitea:${GITEA_HTTP_PORT}
-    tls ${USERNAME}@${DOMAIN} {
-        ca https://acme-staging-v02.api.letsencrypt.org/directory
-    }
     log {
         output file /var/log/caddy/access.log
     }

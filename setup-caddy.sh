@@ -9,10 +9,20 @@ source "$SCRIPT_DIR/common.sh"
 load_env
 
 require_vars \
+  ENVIRONMENT \
   USERNAME \
   DOMAIN \
   CADDY_DIR \
   CADDY_EMAIL
+
+case "$ENVIRONMENT" in
+  production|staging)
+    log "Environment: $ENVIRONMENT"
+    ;;
+  *)
+    error "ENVIRONMENT must be 'production' or 'staging'"
+    ;;
+esac
 
 create_directories() {
   log "Creating directories"
@@ -71,9 +81,19 @@ EOF
 write_caddyfile() {
   log "Writing base Caddyfile"
 
+  ACME_CA=""
+
+  if [[ "$ENVIRONMENT" == "staging" ]]; then
+    ACME_CA="  acme_ca https://acme-staging-v02.api.letsencrypt.org/directory"
+    log "Using Let's Encrypt STAGING CA"
+  else
+    log "Using Let's Encrypt PRODUCTION CA"
+  fi
+
   cat > "$CADDY_DIR/Caddyfile" <<EOF
 {
   email ${CADDY_EMAIL}
+${ACME_CA}
 }
 
 # Import all service configs
